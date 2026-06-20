@@ -6,6 +6,9 @@
     <title>Projekt-Tracker: Haidershofen 47</title>
     <script src="https://cdn.tailwindcss.com"></script>
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    
     <style>
         body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; }
         .tooltip-trigger:hover .custom-tooltip {
@@ -306,6 +309,11 @@
     </div>
 
     <script>
+        // Supabase initialisieren
+        const supabaseUrl = 'https://gxrlupggsxmgvadmdfmo.supabase.co';
+        const supabaseKey = 'sb_publishable_7n2NKr4JrtKZ7BMGd0uYgg_W8cPXbR_';
+        const supabaseClient = supabase.createClient(supabaseUrl, supabaseKey);
+
         const categoriesMapping = {
             "1_Kauf": "Phase 1: Planung, Kauf & Formalitäten",
             "2_Aussen": "Phase 2: Gebäudehülle & Außenbereich",
@@ -342,18 +350,56 @@
         let currentActiveAttachmentGewerkId = null;
         let currentActiveNotesGewerkId = null;
 
-        function init() {
-            const savedGewerke = localStorage.getItem('haidershofen_gewerke_v31');
-            const savedBudget = localStorage.getItem('haidershofen_budget_v31');
-            
-            if (savedGewerke && savedBudget) {
-                projectData = JSON.parse(savedGewerke);
-                budgetData = JSON.parse(savedBudget);
-            } else {
+        async function init() {
+            try {
+                // Daten aus Supabase abrufen
+                const { data, error } = await supabaseClient
+                    .from('speicher')
+                    .select('*')
+                    .eq('id', 1)
+                    .single();
+
+                if (error) throw error;
+
+                if (data && data.gewerke && data.gewerke.length > 0) {
+                    projectData = data.gewerke;
+                } else {
+                    projectData = JSON.parse(JSON.stringify(initialGewerke));
+                }
+
+                if (data && data.budgets && data.budgets.length > 0) {
+                    budgetData = data.budgets;
+                } else {
+                    budgetData = JSON.parse(JSON.stringify(initialBudget));
+                }
+            } catch (err) {
+                console.error("Datenbankverbindung fehlgeschlagen. Lade Standardwerte.", err);
                 projectData = JSON.parse(JSON.stringify(initialGewerke));
                 budgetData = JSON.parse(JSON.stringify(initialBudget));
             }
             renderApp();
+        }
+
+        async function saveToStorage() {
+            try {
+                const { error } = await supabaseClient
+                    .from('speicher')
+                    .update({ gewerke: projectData, budgets: budgetData })
+                    .eq('id', 1);
+
+                if (error) throw error;
+            } catch (err) {
+                console.error("Fehler beim Speichern in der Datenbank:", err);
+            }
+        }
+
+        async function resetData() {
+            if(confirm("Auf Standardwerte zurücksetzen? Alle eingetragenen Anhänge, Budgets und Ist-Werte werden überschrieben.")) {
+                projectData = JSON.parse(JSON.stringify(initialGewerke));
+                budgetData = JSON.parse(JSON.stringify(initialBudget));
+                await saveToStorage();
+                renderApp();
+            }
         }
 
         function formatEuro(amount) {
@@ -663,7 +709,7 @@
         function saveCurrentModalNote() {
             const value = document.getElementById('notes-modal-textarea').value;
             if(currentActiveNotesGewerkId) {
-                const item = projectData.find(p => p.id === currentActiveNotesNotesId || p.id === currentActiveNotesGewerkId);
+                const item = projectData.find(p => p.id === currentActiveNotesGewerkId);
                 if(item) {
                     item.notes = value;
                     saveToStorage();
@@ -1154,19 +1200,6 @@
 
         function deleteBudgetSource(id) {
             if(confirm("Budgetquelle wirklich löschen?")) { budgetData = budgetData.filter(b => b.id !== id); saveToStorage(); renderApp(); }
-        }
-
-        function saveToStorage() {
-            localStorage.setItem('haidershofen_gewerke_v31', JSON.stringify(projectData));
-            localStorage.setItem('haidershofen_budget_v31', JSON.stringify(budgetData));
-        }
-
-        function resetData() {
-            if(confirm("Auf Standardwerte zurücksetzen? Alle eingetragenen Anhänge, Budgets und Ist-Werte werden überschrieben.")) {
-                localStorage.removeItem('haidershofen_gewerke_v31');
-                localStorage.removeItem('haidershofen_budget_v31');
-                init();
-            }
         }
 
         init();
