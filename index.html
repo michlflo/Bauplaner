@@ -1,0 +1,1175 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Projekt-Tracker: Haidershofen 47</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; }
+        .tooltip-trigger:hover .custom-tooltip {
+            opacity: 1;
+            visibility: visible;
+            transform: scale(1);
+        }
+        @keyframes pulse-purple {
+            0%, 100% { transform: scale(1); box-shadow: 0 0 0 0 rgba(147, 51, 234, 0.7); }
+            50% { transform: scale(1.1); box-shadow: 0 0 0 6px rgba(147, 51, 234, 0); }
+        }
+        .pulse-milestone {
+            animation: pulse-purple 2s infinite;
+        }
+    </style>
+</head>
+<body class="bg-gray-50 text-gray-800 antialiased min-h-screen text-base">
+
+    <header class="bg-indigo-900 text-white shadow-md sticky top-0 z-50">
+        <div class="max-w-7xl mx-auto px-6 py-5 flex justify-between items-center">
+            <div>
+                <h1 class="text-3xl font-bold tracking-tight">Projekt-Tracker: Haidershofen 47</h1>
+                <p class="text-sm text-indigo-200 mt-1">Kauf & Sanierung Einfamilienhaus | Referenz: Projektkostenuebersicht_Haidershofen-49.pdf</p>
+            </div>
+            <div class="flex items-center space-x-3">
+                <span class="bg-indigo-800 text-sm px-4 py-2 rounded-full border border-indigo-700">
+                    <i class="fa-solid fa-arrows-spin text-indigo-300 mr-1.5"></i><strong>PDCA-Framework</strong>
+                </span>
+                <button onclick="toggleSettingsModal()" class="text-sm bg-gray-700 hover:bg-gray-600 px-4 py-2 rounded transition font-medium">
+                    <i class="fa-solid fa-gear mr-1"></i> Gewerke, Budget & Kontakte verwalten
+                </button>
+                <button onclick="resetData()" class="text-sm bg-red-700 hover:bg-red-600 px-4 py-2 rounded transition font-medium">
+                    <i class="fa-solid fa-trash-can mr-1"></i> Reset
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <main class="max-w-7xl mx-auto px-6 py-8">
+
+        <section class="mb-10">
+            <h2 class="text-xl font-bold uppercase tracking-wider text-gray-500 mb-5"><i class="fa-solid fa-chart-pie mr-2 text-indigo-600"></i>Check: Dashboard & Kostenkontrolle</h2>
+            <div class="grid grid-cols-1 md:grid-cols-4 gap-6">
+                <div class="bg-white p-6 rounded-xl shadow-sm border border-gray-100">
+                    <p class="text-base text-gray-500 font-medium">Verfügbares Budget (PLAN)</p>
+                    <p class="text-4xl font-bold text-gray-900 mt-2" id="total-budget-pool">568.260 €</p>
+                    <div class="text-xs text-gray-400 mt-2" id="dynamic-soll-text">Soll Budgetmittel (Plan-Kosten: 568.260 €)</div>
+                </div>
+                <div class="bg-white p-6 rounded-xl shadow-sm border border-gray-100">
+                    <p class="text-base text-gray-500 font-medium">Aktuelle Ist-Kosten (DO)</p>
+                    <p class="text-4xl font-bold text-indigo-700 mt-2" id="total-actual">0 €</p>
+                    <div class="text-xs text-gray-400 mt-2">Summe bezahlter Rechnungen</div>
+                </div>
+                <div class="bg-white p-6 rounded-xl shadow-sm border border-gray-100">
+                    <p class="text-base text-gray-500 font-medium">Kosten-Abweichung (CHECK)</p>
+                    <p class="text-4xl font-bold mt-2" id="total-diff">0 €</p>
+                    <div class="text-xs mt-2" id="diff-status">Alles im grünen Bereich</div>
+                </div>
+                <div class="bg-white p-6 rounded-xl shadow-sm border border-gray-100">
+                    <p class="text-base text-gray-500 font-medium">Restbudget (CHECK)</p>
+                    <p class="text-4xl font-bold text-emerald-600 mt-2" id="remaining-reserve">568.260 €</p>
+                    <div class="text-xs text-gray-400 mt-2">Budgetmittel abzüglich Ist-Kosten</div>
+                </div>
+            </div>
+            
+            <div class="bg-white p-8 rounded-xl shadow-sm border border-gray-100 mt-6 space-y-6">
+                <div class="flex justify-between items-center text-base font-bold text-gray-700">
+                    <span><i class="fa-solid fa-timeline text-indigo-600 mr-1"></i> Integrierter Phasen- & Gewerke-Fortschritt (Nur aktive Phasen)</span>
+                    <span id="progress-percent" class="bg-indigo-100 text-indigo-800 px-3 py-1 rounded text-sm">0% (0/0 Tasks)</span>
+                </div>
+
+                <div class="relative max-w-6xl mx-auto pt-4 pb-6 select-none">
+                    <div class="w-full flex space-x-1 h-5 rounded overflow-hidden shadow-inner bg-gray-100 relative" id="segmented-progress-bar"></div>
+                    
+                    <div id="integrated-milestones-overlay" class="absolute inset-x-0 top-[10px] flex justify-between pointer-events-none"></div>
+                </div>
+            </div>
+        </section>
+
+        <section class="space-y-8">
+            <div class="flex justify-between items-center mb-4">
+                <h2 class="font-bold text-2xl text-gray-700"><i class="fa-solid fa-list-check mr-2 text-indigo-600"></i>Gewerke nach Baufortschritt</h2>
+                <span class="text-sm text-gray-500">Icons (Mouseover): <i class="fa-solid fa-comment-dots text-purple-600 mx-1"></i> Notiz lesen | <i class="fa-solid fa-paperclip text-blue-600 mx-1"></i> Dokumentenliste | <i class="fa-solid fa-address-book text-indigo-600 mx-1"></i> Kontaktdaten</span>
+            </div>
+            <div id="categories-container" class="space-y-8"></div>
+        </section>
+    </main>
+
+    <div id="settings-modal" class="fixed inset-0 bg-gray-900/60 backdrop-blur-sm hidden flex items-center justify-center z-50 p-4">
+        <div class="bg-white rounded-xl shadow-xl w-full max-w-7xl max-h-[90vh] flex flex-col overflow-hidden">
+            <div class="px-6 py-4 bg-gray-900 text-white flex justify-between items-center">
+                <h3 class="font-bold text-xl"><i class="fa-solid fa-sliders mr-2 text-indigo-400"></i>Projekt-Konfiguration (Budget & Gewerke)</h3>
+                <button onclick="toggleSettingsModal()" class="text-gray-400 hover:text-white text-2xl">&times;</button>
+            </div>
+            
+            <div class="bg-slate-100 px-6 py-2 border-b border-slate-200 flex space-x-4">
+                <button id="tab-btn-budget" onclick="switchTab('budget')" class="px-4 py-2 font-bold text-sm text-indigo-900 border-b-2 border-indigo-900">
+                    <i class="fa-solid fa-vault mr-1.5"></i> 1. Budgetmittel & Finanzierung
+                </button>
+                <button id="tab-btn-gewerke" onclick="switchTab('gewerke')" class="px-4 py-2 font-bold text-sm text-gray-500 hover:text-indigo-900 border-b-2 border-transparent">
+                    <i class="fa-solid fa-trowel-bricks mr-1.5"></i> 2. Gewerke & Kontakte
+                </button>
+            </div>
+
+            <div id="tab-content-budget" class="flex-1 overflow-y-auto p-6 space-y-6">
+                <div class="bg-gray-50 border border-gray-200 p-4 rounded-xl space-y-3">
+                    <div class="text-sm font-bold text-indigo-900 uppercase tracking-wider"><i class="fa-solid fa-plus mr-1"></i> Neues Budgetmittel hinzufügen</div>
+                    <div class="grid grid-cols-1 md:grid-cols-3 gap-4 items-end">
+                        <div>
+                            <label class="block text-xs font-bold text-gray-600 uppercase mb-1">Bezeichnung / Quelle</label>
+                            <input type="text" id="budget-name" placeholder="z.B. Bankkredit, Eigenkapital" class="w-full px-3 py-2 text-sm border border-gray-300 rounded focus:outline-indigo-600">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-bold text-gray-600 uppercase mb-1">Betrag (€)</label>
+                            <input type="number" id="budget-amount" placeholder="e.g. 50000" class="w-full px-3 py-2 text-sm border border-gray-300 rounded focus:outline-indigo-600">
+                        </div>
+                        <button onclick="addBudgetSource()" class="bg-indigo-600 hover:bg-indigo-700 text-sm text-white font-bold py-2 px-4 rounded transition h-[40px]">
+                            <i class="fa-solid fa-plus mr-1"></i> Quelle hinzufügen
+                        </button>
+                    </div>
+                </div>
+
+                <div class="bg-white border border-gray-200 rounded-xl overflow-hidden shadow-sm">
+                    <div class="px-4 py-3 bg-gray-800 text-gray-200 font-bold text-sm flex justify-between items-center">
+                        <span><i class="fa-solid fa-coins mr-1.5 text-amber-400"></i> Aufstellung deiner Budgetmittel</span>
+                        <span id="budget-total-badge" class="bg-indigo-700 text-white px-3 py-0.5 rounded-full text-xs font-bold">Total: 0 €</span>
+                    </div>
+                    <div class="overflow-x-auto">
+                        <table class="w-full text-left border-collapse">
+                            <thead>
+                                <tr class="border-b border-gray-200 text-xs font-bold text-gray-400 uppercase bg-gray-50 tracking-wider">
+                                    <th class="px-4 py-3">Finanzierungsquelle / Budgetmittel</th>
+                                    <th class="px-4 py-3 text-right w-1/3">Verfügter Betrag (€)</th>
+                                    <th class="px-4 py-3 text-center w-24">Löschen</th>
+                                </tr>
+                            </thead>
+                            <tbody id="budget-rows" class="divide-y divide-gray-100 text-sm"></tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+
+            <div id="tab-content-gewerke" class="hidden flex-1 overflow-y-auto p-6 space-y-6">
+                <div class="p-4 bg-gray-50 border border-gray-200 rounded-xl space-y-3">
+                    <div class="text-sm font-bold text-indigo-900 uppercase tracking-wider"><i class="fa-solid fa-plus mr-1"></i> Neues Gewerk hinzufügen</div>
+                    <div class="grid grid-cols-1 md:grid-cols-4 gap-4">
+                        <div>
+                            <label class="block text-xs font-bold text-gray-600 uppercase mb-1">Gewerk Name *</label>
+                            <input type="text" id="new-name" placeholder="z.B. Dachdecker Kern" class="w-full px-3 py-2 text-sm border border-gray-300 rounded focus:outline-indigo-600">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-bold text-gray-600 uppercase mb-1">Kategorie (Baufortschritt)</label>
+                            <select id="new-category" class="w-full px-3 py-2 text-sm border border-gray-300 rounded focus:outline-indigo-600 bg-white">
+                                <option value="1_Kauf">Phase 1: Planung, Kauf & Formalitäten</option>
+                                <option value="2_Aussen">Phase 2: Gebäudehülle & Außenbereich</option>
+                                <option value="3_Rohinstallation">Phase 3: Haustechnik & Rohinstallation</option>
+                                <option value="4_Innenausbau">Phase 4: Innenausbau & Wohnen</option>
+                                <option value="5_Sonstiges">Phase 5: Sonstiges</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label class="block text-xs font-bold text-gray-600 uppercase mb-1">Plan-Kosten (€) *</label>
+                            <input type="number" id="new-plan" placeholder="5000" class="w-full px-3 py-2 text-sm border border-gray-300 rounded focus:outline-indigo-600">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-bold text-gray-600 uppercase mb-1">Firma Name</label>
+                            <input type="text" id="new-company" placeholder="Dach & Fach GmbH" class="w-full px-3 py-2 text-sm border border-gray-300 rounded focus:outline-indigo-600">
+                        </div>
+                    </div>
+                    <div class="grid grid-cols-1 md:grid-cols-5 gap-4">
+                        <div class="md:col-span-1">
+                            <label class="block text-xs font-bold text-gray-600 uppercase mb-1">Anschrift</label>
+                            <input type="text" id="new-address" placeholder="Kirchengasse 4, 4431" class="w-full px-3 py-2 text-sm border border-gray-300 rounded focus:outline-indigo-600">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-bold text-gray-600 uppercase mb-1">Telefonnummer</label>
+                            <input type="text" id="new-phone" placeholder="+43 664 ..." class="w-full px-3 py-2 text-sm border border-gray-300 rounded focus:outline-indigo-600">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-bold text-gray-600 uppercase mb-1">Ansprechpartner</label>
+                            <input type="text" id="new-contact" placeholder="Herr Gruber" class="w-full px-3 py-2 text-sm border border-gray-300 rounded focus:outline-indigo-600">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-bold text-gray-600 uppercase mb-1">E-Mail-Adresse</label>
+                            <input type="email" id="new-email" placeholder="office@firma.at" class="w-full px-3 py-2 text-sm border border-gray-300 rounded focus:outline-indigo-600">
+                        </div>
+                        <div class="flex items-end">
+                            <button onclick="addNewItem()" class="bg-indigo-600 hover:bg-indigo-700 text-sm text-white font-bold py-2 px-4 rounded transition w-full h-[40px]">
+                                <i class="fa-solid fa-plus mr-1"></i> Gewerk speichern
+                            </button>
+                        </div>
+                    </div>
+                </div>
+
+                <div id="settings-categories-container" class="space-y-6 bg-gray-50/50"></div>
+            </div>
+        </div>
+    </div>
+
+    <div id="edit-detail-modal" class="fixed inset-0 bg-gray-900/60 backdrop-blur-sm hidden flex items-center justify-center z-[60] p-4">
+        <div class="bg-white rounded-xl shadow-xl w-full max-w-2xl overflow-hidden flex flex-col">
+            <div class="px-6 py-4 bg-teal-800 text-white flex justify-between items-center">
+                <h4 class="font-bold text-lg"><i class="fa-solid fa-pen-to-square mr-2"></i> Gewerk-Details anpassen</h4>
+                <button onclick="closeEditDetailModal()" class="text-white text-xl font-bold">&times;</button>
+            </div>
+            <div class="p-6 space-y-4 max-h-[75vh] overflow-y-auto">
+                <input type="hidden" id="edit-modal-id">
+                <div>
+                    <label class="block text-xs font-bold text-gray-600 uppercase mb-1">Gewerk / Posten Name *</label>
+                    <input type="text" id="edit-modal-name" class="w-full px-3 py-2 text-sm border border-gray-300 rounded focus:outline-teal-600">
+                </div>
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <div>
+                        <label class="block text-xs font-bold text-gray-600 uppercase mb-1">Kategorie / Phase</label>
+                        <select id="edit-modal-category" class="w-full px-3 py-2 text-sm border border-gray-300 rounded focus:outline-teal-600 bg-white">
+                            <option value="1_Kauf">Phase 1: Planung, Kauf & Formalitäten</option>
+                            <option value="2_Aussen">Phase 2: Gebäudehülle & Außenbereich</option>
+                            <option value="3_Rohinstallation">Phase 3: Haustechnik & Rohinstallation</option>
+                            <option value="4_Innenausbau">Phase 4: Innenausbau & Wohnen</option>
+                            <option value="5_Sonstiges">Phase 5: Sonstiges</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block text-xs font-bold text-gray-600 uppercase mb-1">Plan-Kosten (€) *</label>
+                        <input type="number" id="edit-modal-plan" class="w-full px-3 py-2 text-sm border border-gray-300 rounded focus:outline-teal-600">
+                    </div>
+                </div>
+                <hr class="border-gray-100 my-2">
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <div>
+                        <label class="block text-xs font-bold text-gray-600 uppercase mb-1">Firma Name</label>
+                        <input type="text" id="edit-modal-company" class="w-full px-3 py-2 text-sm border border-gray-300 rounded focus:outline-teal-600">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-bold text-gray-600 uppercase mb-1">Ansprechpartner</label>
+                        <input type="text" id="edit-modal-contact" class="w-full px-3 py-2 text-sm border border-gray-300 rounded focus:outline-teal-600">
+                    </div>
+                </div>
+                <div>
+                    <label class="block text-xs font-bold text-gray-600 uppercase mb-1">Anschrift</label>
+                    <input type="text" id="edit-modal-address" class="w-full px-3 py-2 text-sm border border-gray-300 rounded focus:outline-teal-600">
+                </div>
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <div>
+                        <label class="block text-xs font-bold text-gray-600 uppercase mb-1">Telefonnummer</label>
+                        <input type="text" id="edit-modal-phone" class="w-full px-3 py-2 text-sm border border-gray-300 rounded focus:outline-teal-600 font-mono">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-bold text-gray-600 uppercase mb-1">E-Mail-Adresse</label>
+                        <input type="email" id="edit-modal-email" class="w-full px-3 py-2 text-sm border border-gray-300 rounded focus:outline-teal-600">
+                    </div>
+                </div>
+            </div>
+            <div class="px-6 py-4 bg-gray-50 border-t border-gray-200 flex justify-end space-x-2">
+                <button onclick="closeEditDetailModal()" class="bg-gray-300 hover:bg-gray-400 text-gray-700 px-4 py-2 rounded-lg font-bold text-sm transition">Abbrechen</button>
+                <button onclick="saveEditDetailModal()" class="bg-teal-700 text-white px-6 py-2 rounded-lg font-bold text-sm hover:bg-teal-800 transition shadow-sm">Änderungen speichern</button>
+            </div>
+        </div>
+    </div>
+
+    <div id="notes-modal" class="fixed inset-0 bg-gray-900/60 backdrop-blur-sm hidden flex items-center justify-center z-[60] p-4">
+        <div class="bg-white rounded-xl shadow-xl w-full max-w-2xl overflow-hidden flex flex-col">
+            <div class="px-6 py-4 bg-purple-900 text-white flex justify-between items-center">
+                <h4 class="font-bold text-lg"><i class="fa-solid fa-comment-dots mr-2"></i> Notizen & Details bearbeiten: <span id="notes-modal-title" class="text-purple-200"></span></h4>
+                <button onclick="closeNotesModal()" class="text-white text-xl font-bold">&times;</button>
+            </div>
+            <div class="p-6 flex-1">
+                <label class="block text-xs font-bold text-gray-500 uppercase mb-2">Gewerk-Notizen (Freitext mit Umbrüchen)</label>
+                <textarea id="notes-modal-textarea" rows="10" placeholder="Trage hier wichtige Notizen, Angebote oder Absprachen ein..." oninput="saveCurrentModalNote()" class="w-full p-4 border border-gray-300 rounded-lg text-base text-gray-800 focus:outline-none focus:ring-2 focus:ring-purple-600 whitespace-pre-wrap font-normal bg-slate-50"></textarea>
+            </div>
+            <div class="px-6 py-4 bg-gray-50 border-t border-gray-200 flex justify-end">
+                <button onclick="closeNotesModal()" class="bg-purple-700 text-white px-6 py-2 rounded-lg font-bold text-sm hover:bg-purple-800 transition shadow-sm">Speichern & Schließen</button>
+            </div>
+        </div>
+    </div>
+
+    <div id="attachment-modal" class="fixed inset-0 bg-gray-900/60 backdrop-blur-sm hidden flex items-center justify-center z-[60] p-4">
+        <div class="bg-white rounded-xl shadow-xl w-full max-w-2xl overflow-hidden flex flex-col max-h-[85vh]">
+            <div class="px-6 py-4 bg-blue-900 text-white flex justify-between items-center">
+                <h4 class="font-bold text-lg"><i class="fa-solid fa-paperclip mr-2"></i> Anhänge verwalten: <span id="attachment-modal-title" class="text-blue-200"></span></h4>
+                <button onclick="closeAttachmentModal()" class="text-white text-xl font-bold">&times;</button>
+            </div>
+            <div class="p-5 bg-slate-50 border-b border-slate-200">
+                <label class="block text-xs font-bold text-slate-500 uppercase mb-1">Neues Dokument hochladen</label>
+                <div class="flex items-center space-x-3">
+                    <input type="file" id="attachment-file-input" class="text-sm text-slate-500 file:mr-4 file:py-2 file:px-4 file:rounded-full file:border-0 file:text-sm file:font-semibold file:bg-blue-50 file:text-blue-700 hover:file:bg-blue-100 cursor-pointer flex-1" />
+                    <button onclick="uploadAttachmentFile()" class="bg-blue-600 hover:bg-blue-700 text-white font-bold py-2 px-4 rounded-lg text-sm transition"><i class="fa-solid fa-cloud-arrow-up mr-1"></i> Hochladen</button>
+                </div>
+            </div>
+            <div class="p-6 flex-1 overflow-y-auto space-y-3">
+                <h5 class="text-sm font-bold text-gray-700 uppercase tracking-wider mb-2">Hinterlegte Dokumente</h5>
+                <div id="attachment-modal-list" class="space-y-2"></div>
+            </div>
+            <div class="px-6 py-4 bg-gray-50 border-t border-gray-200 flex justify-end">
+                <button onclick="closeAttachmentModal()" class="bg-gray-800 text-white px-6 py-2 rounded-lg font-bold text-sm hover:bg-gray-700">Fertig</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const categoriesMapping = {
+            "1_Kauf": "Phase 1: Planung, Kauf & Formalitäten",
+            "2_Aussen": "Phase 2: Gebäudehülle & Außenbereich",
+            "3_Rohinstallation": "Phase 3: Haustechnik & Rohinstallation",
+            "4_Innenausbau": "Phase 4: Innenausbau & Wohnen",
+            "5_Sonstiges": "Phase 5: Sonstiges"
+        };
+
+        const initialGewerke = [
+            { id: 1, name: "Kosten Hauskauf (Angebotspreis)", plan: 260000, status: "Offen", actual: 0, notes: "Objektadresse:\nHaidshofen 47", category: "1_Kauf", company: "", address: "", phone: "", contact: "", email: "", attachments: [] },
+            { id: 2, name: "Nebenkosten (Grunderwerbsteuer, Notar, Makler)", plan: 24120, status: "Offen", actual: 0, notes: "Gebühren laut Übersicht", category: "1_Kauf", company: "", address: "", phone: "", contact: "", email: "", attachments: [] },
+            { id: 3, name: "Energieausweis", plan: 400, status: "Offen", actual: 0, notes: "Schätzwert", category: "1_Kauf", company: "", address: "", phone: "", contact: "", email: "", attachments: [] },
+            { id: 4, name: "Dach erneuern (110m²)", plan: 40600, status: "Offen", actual: 0, notes: "Exklusiv-Variante", category: "2_Aussen", company: "", address: "", phone: "", contact: "", email: "", attachments: [] },
+            { id: 5, name: "Fenstertausch", plan: 27300, status: "Offen", actual: 0, notes: "Nachhaltig", category: "2_Aussen", company: "", address: "", phone: "", contact: "", email: "", attachments: [] },
+            { id: 6, name: "Fassade dämmen (200m²)", plan: 24400, status: "Offen", actual: 0, notes: "Nachhaltig", category: "2_Aussen", company: "", address: "", phone: "", contact: "", email: "" , attachments: [] },
+            { id: 7, name: "Eingangstüre erneuern", plan: 9100, status: "Offen", actual: 0, notes: "Nachhaltig", category: "2_Aussen", company: "", address: "", phone: "", contact: "", email: "", attachments: [] },
+            { id: 8, name: "Neubau Carport", plan: 6500, status: "Offen", actual: 0, notes: "1 Stellplatz Standard", category: "2_Aussen", company: "", address: "", phone: "", contact: "", email: "", attachments: [] },
+            { id: 9, name: "Heizung erneuern (Wärmepumpe)", plan: 49900, status: "Offen", actual: 0, notes: "Exklusiv inkl. Heizkörper", category: "3_Rohinstallation", company: "", address: "", phone: "", contact: "", email: "", attachments: [] },
+            { id: 10, name: "Photovoltaik (8kWp)", plan: 20200, status: "Offen", actual: 0, notes: "Standard", category: "3_Rohinstallation", company: "", address: "", phone: "", contact: "", email: "", attachments: [] },
+            { id: 11, name: "Erneuerung der Elektroinstallation", plan: 15400, status: "Offen", actual: 0, notes: "110m² Nachhaltig", category: "3_Rohinstallation", company: "", address: "", phone: "", contact: "", email: "", attachments: [] },
+            { id: 12, name: "Erneuerung der Sanitärbereiche", plan: 28900, status: "Offen", actual: 0, notes: "15m² Standard", category: "3_Rohinstallation", company: "", address: "", phone: "", contact: "", email: "", attachments: [] },
+            { id: 13, name: "Erneuerung der Böden", plan: 15200, status: "Offen", actual: 0, notes: "110m² Nachhaltig", category: "4_Innenausbau", company: "", address: "", phone: "", contact: "", email: "", attachments: [] },
+            { id: 14, name: "Sanierung Wände, Decken & Innentüren", plan: 14600, status: "Offen", actual: 0, notes: "9 Innentüren", category: "4_Innenausbau", company: "", address: "", phone: "", contact: "", email: "", attachments: [] },
+            { id: 15, name: "Neue Küche", plan: 14500, status: "Offen", actual: 0, notes: "Standard-Schätzung", category: "4_Innenausbau", company: "", address: "", phone: "", contact: "", email: "", attachments: [] }
+        ];
+
+        const initialBudget = [
+            { id: 101, name: "Hauptfinanzierung / Bankkredit", amount: 500000 },
+            { id: 102, name: "Eigenkapital & Puffer-Ersparnisse", amount: 68260 }
+        ];
+
+        let projectData = [];
+        let budgetData = [];
+        let currentActiveAttachmentGewerkId = null;
+        let currentActiveNotesGewerkId = null;
+
+        function init() {
+            const savedGewerke = localStorage.getItem('haidershofen_gewerke_v31');
+            const savedBudget = localStorage.getItem('haidershofen_budget_v31');
+            
+            if (savedGewerke && savedBudget) {
+                projectData = JSON.parse(savedGewerke);
+                budgetData = JSON.parse(savedBudget);
+            } else {
+                projectData = JSON.parse(JSON.stringify(initialGewerke));
+                budgetData = JSON.parse(JSON.stringify(initialBudget));
+            }
+            renderApp();
+        }
+
+        function formatEuro(amount) {
+            return new Intl.NumberFormat('de-AT', { style: 'currency', currency: 'EUR', maximumFractionDigits: 0 }).format(amount);
+        }
+
+        function renderApp() {
+            calculateDashboard();
+            renderCategorizedTables();
+            renderBudgetTable();
+            renderSettingsCategorizedTables();
+        }
+
+        function calculateDashboard() {
+            let totalBudgetPool = budgetData.reduce((sum, b) => sum + b.amount, 0);
+            let totalActual = projectData.reduce((sum, item) => sum + item.actual, 0);
+            let totalProjectPlanCosts = projectData.reduce((sum, item) => sum + item.plan, 0);
+
+            let netDiff = 0;
+            projectData.forEach(item => {
+                if (item.actual > 0) netDiff += (item.actual - item.plan);
+            });
+
+            let remainingBudget = totalBudgetPool - totalActual;
+
+            document.getElementById('total-budget-pool').innerText = formatEuro(totalBudgetPool);
+            document.getElementById('total-actual').innerText = formatEuro(totalActual);
+            document.getElementById('dynamic-soll-text').innerText = `Soll Budgetmittel (Plan-Kosten: ${formatEuro(totalProjectPlanCosts)})`;
+            
+            const diffElement = document.getElementById('total-diff');
+            const diffStatus = document.getElementById('diff-status');
+            diffElement.innerText = formatEuro(netDiff);
+            
+            if (netDiff > 0) {
+                diffElement.className = "text-4xl font-bold text-red-600 mt-2";
+                diffStatus.innerHTML = `<span class="text-red-600 text-sm font-semibold"><i class="fa-solid fa-triangle-exclamation mr-1"></i> Über Budget!</span>`;
+            } else if (netDiff < 0) {
+                diffElement.className = "text-4xl font-bold text-emerald-600 mt-2";
+                diffStatus.innerHTML = `<span class="text-emerald-600 text-sm font-semibold"><i class="fa-solid fa-circle-check mr-1"></i>  Eingespart</span>`;
+            } else {
+                diffElement.className = "text-4xl font-bold text-gray-900 mt-2";
+                diffStatus.innerText = "Exakt im Plan";
+            }
+
+            const reserveElement = document.getElementById('remaining-reserve');
+            reserveElement.innerText = formatEuro(remainingBudget);
+            reserveElement.className = remainingBudget < 0 ? "text-4xl font-bold text-red-600 mt-2" : "text-4xl font-bold text-emerald-600 mt-2";
+
+            const finishedTasks = projectData.filter(item => item.status === 'Erledigt').length;
+            const progressPercent = projectData.length > 0 ? Math.round((finishedTasks / projectData.length) * 100) : 0;
+            document.getElementById('progress-percent').innerText = `${progressPercent}% (${finishedTasks}/${projectData.length} Gewerke erledigt)`;
+            document.getElementById('budget-total-badge').innerText = `Total: ${formatEuro(totalBudgetPool)}`;
+
+            renderSegmentedProgressBarAndMilestones();
+        }
+
+        function updateLivePhaseFooterTotals(categoryKey) {
+            const catItems = projectData.filter(item => item.category === categoryKey);
+            const phasePlanTotal = catItems.reduce((sum, item) => sum + item.plan, 0);
+            const phaseActualTotal = catItems.reduce((sum, item) => sum + item.actual, 0);
+            
+            let phaseDiff = 0;
+            catItems.forEach(item => {
+                if (item.actual > 0) phaseDiff += (item.actual - item.plan);
+            });
+
+            const planCell = document.getElementById(`footer-plan-${categoryKey}`);
+            const actualCell = document.getElementById(`footer-actual-${categoryKey}`);
+            const diffCell = document.getElementById(`footer-diff-${categoryKey}`);
+
+            if (planCell && actualCell && diffCell) {
+                planCell.innerText = formatEuro(phasePlanTotal);
+                actualCell.innerText = formatEuro(phaseActualTotal);
+                
+                if (phaseActualTotal === 0) {
+                    diffCell.innerText = "—";
+                    diffCell.className = "px-4 py-4 text-gray-400 font-bold text-base";
+                } else {
+                    diffCell.innerText = formatEuro(phaseDiff);
+                    if (phaseDiff > 0) {
+                        diffCell.className = "px-4 py-4 text-red-600 font-bold text-base";
+                    } else if (phaseDiff < 0) {
+                        diffCell.className = "px-4 py-4 text-emerald-600 font-bold text-base";
+                    } else {
+                        diffCell.className = "px-4 py-4 text-gray-900 font-bold text-base";
+                    }
+                }
+            }
+        }
+
+        function renderSegmentedProgressBarAndMilestones() {
+            const barContainer = document.getElementById('segmented-progress-bar');
+            const overlayContainer = document.getElementById('integrated-milestones-overlay');
+            
+            barContainer.innerHTML = "";
+            overlayContainer.innerHTML = "";
+
+            if (projectData.length === 0) {
+                barContainer.innerHTML = `<div class="w-full bg-gray-200 rounded h-full flex items-center justify-center text-xs text-gray-400">Keine Gewerke angelegt</div>`;
+                return;
+            }
+
+            const allPhasesKeys = Object.keys(categoriesMapping);
+            const activePhasesKeys = allPhasesKeys.filter(catKey => projectData.some(item => item.category === catKey));
+
+            const sortedActiveItems = [...projectData]
+                .filter(item => activePhasesKeys.includes(item.category))
+                .sort((a, b) => a.category.localeCompare(b.category));
+                
+            const totalActiveGewerke = sortedActiveItems.length;
+
+            sortedActiveItems.forEach(item => {
+                let statusColorClass = "bg-gray-200"; 
+                let statusLabel = "⏳ Offen";
+                if (item.status === 'Erledigt') { statusColorClass = "bg-emerald-600"; statusLabel = "✅ Erledigt"; }
+                else if (item.status === 'In Arbeit') { statusColorClass = "bg-purple-600"; statusLabel = "🛠️ In Arbeit"; }
+
+                const diff = item.actual - item.plan;
+                let diffHtml = `<span class="text-slate-400">—</span>`;
+                if (item.actual > 0) {
+                    if (diff > 0) diffHtml = `<span class="text-red-400 font-bold">+${formatEuro(diff)}</span>`;
+                    else if (diff < 0) diffHtml = `<span class="text-emerald-400 font-bold">${formatEuro(diff)}</span>`;
+                    else diffHtml = `<span class="text-slate-300 font-medium">±0 €</span>`;
+                }
+
+                const segment = document.createElement('div');
+                segment.className = `flex-1 h-full ${statusColorClass} transition-all duration-300 relative group cursor-help`;
+                segment.innerHTML = `
+                    <div class="opacity-0 invisible group-hover:opacity-100 group-hover:visible absolute bottom-full mb-3 left-1/2 -translate-x-1/2 w-64 bg-slate-900 text-white p-4 rounded-lg shadow-2xl transition-all duration-150 z-50 text-xs pointer-events-none text-left font-normal border border-slate-700/50">
+                        <div class="font-bold text-sm text-indigo-300 truncate mb-1">${item.name}</div>
+                        <div class="text-[11px] text-slate-400 mb-2 border-b border-slate-800 pb-1.5">${categoriesMapping[item.category]}</div>
+                        
+                        <div class="space-y-1 text-[11px]">
+                            <div class="flex justify-between">
+                                <span class="text-slate-400">Status:</span>
+                                <span class="font-medium">${statusLabel}</span>
+                            </div>
+                            <div class="flex justify-between">
+                                <span class="text-slate-400">Plan-Kosten:</span>
+                                <span class="font-mono text-slate-200">${formatEuro(item.plan)}</span>
+                            </div>
+                            <div class="flex justify-between">
+                                <span class="text-slate-400">Ist-Kosten:</span>
+                                <span class="font-mono text-slate-200">${item.actual > 0 ? formatEuro(item.actual) : '0 €'}</span>
+                            </div>
+                            <div class="flex justify-between border-t border-slate-800 pt-1 mt-1">
+                                <span class="text-slate-400">Abweichung:</span>
+                                <span class="font-mono">${diffHtml}</span>
+                            </div>
+                        </div>
+                        <div class="absolute top-full left-1/2 -translate-x-1/2 border-4 border-transparent border-t-slate-900"></div>
+                    </div>
+                `;
+                barContainer.appendChild(segment);
+            });
+
+            const shortNames = { "1_Kauf": "P1", "2_Aussen": "P2", "3_Rohinstallation": "P3", "4_Innenausbau": "P4", "5_Sonstiges": "P5" };
+
+            activePhasesKeys.forEach((catKey, index) => {
+                const phaseItems = projectData.filter(item => item.category === catKey);
+                const totalInPhase = phaseItems.length;
+                const doneInPhase = phaseItems.filter(item => item.status === 'Erledigt').length;
+                const workingInPhase = phaseItems.filter(item => item.status === 'In Arbeit').length;
+
+                let bgClass = "bg-gray-300 text-gray-600 border-gray-400";
+                let iconHtml = `<i class="fa-solid fa-hourglass text-[10px]"></i>`;
+
+                if (totalInPhase > 0 && doneInPhase === totalInPhase) {
+                    bgClass = "bg-emerald-600 text-white border-emerald-700 shadow-md";
+                    iconHtml = `<i class="fa-solid fa-check text-[10px]"></i>`;
+                } else if (workingInPhase > 0 || doneInPhase > 0) {
+                    bgClass = "bg-purple-600 text-white border-purple-700 pulse-milestone font-bold";
+                    iconHtml = `<i class="fa-solid fa-screwdriver-wrench text-[9px]"></i>`;
+                }
+
+                let currentPhaseEndIndex = 0;
+                for (let k = 0; k <= allPhasesKeys.indexOf(catKey); k++) {
+                    const currentKey = allPhasesKeys[k];
+                    if (activePhasesKeys.includes(currentKey)) {
+                        currentPhaseEndIndex += projectData.filter(item => item.category === currentKey).length;
+                    }
+                }
+
+                let leftPercent = totalActiveGewerke > 0 ? (currentPhaseEndIndex / totalActiveGewerke) * 100 : 0;
+                if(leftPercent > 100) leftPercent = 100;
+
+                const milestoneWrapper = document.createElement('div');
+                milestoneWrapper.className = "absolute -translate-x-1/2 flex flex-col items-center group pointer-events-auto cursor-help";
+                milestoneWrapper.style.left = `${leftPercent}%`;
+                milestoneWrapper.innerHTML = `
+                    <div class="w-7 h-7 ${bgClass} rounded-full border-2 flex items-center justify-center transition-all duration-300 shadow">
+                        ${iconHtml}
+                    </div>
+                    <span class="text-[11px] font-black mt-1 text-gray-500 bg-white/80 px-1 rounded shadow-sm border border-gray-100">${shortNames[catKey]}</span>
+                    
+                    <div class="opacity-0 invisible group-hover:opacity-100 group-hover:visible absolute top-full mt-2 left-1/2 -translate-x-1/2 w-56 bg-slate-800 text-white p-3 rounded-lg text-xs shadow-xl transition-all duration-150 z-50 text-center font-normal">
+                        <div class="font-bold text-indigo-400 mb-1">${categoriesMapping[catKey]}</div>
+                        <div class="text-slate-300">Fortschritt: <span class="font-semibold text-white">${doneInPhase}/${totalInPhase}</span> erledigt</div>
+                        <div class="absolute bottom-full left-1/2 -translate-x-1/2 border-4 border-transparent border-b-slate-800"></div>
+                    </div>
+                `;
+                overlayContainer.appendChild(milestoneWrapper);
+            });
+        }
+
+        function switchTab(tabName) {
+            const btnBudget = document.getElementById('tab-btn-budget');
+            const btnGewerke = document.getElementById('tab-btn-gewerke');
+            const contentBudget = document.getElementById('tab-content-budget');
+            const contentGewerke = document.getElementById('tab-content-gewerke');
+
+            if (tabName === 'budget') {
+                btnBudget.className = "px-4 py-2 font-bold text-sm text-indigo-900 border-b-2 border-indigo-900";
+                btnGewerke.className = "px-4 py-2 font-bold text-sm text-gray-500 hover:text-indigo-900 border-b-2 border-transparent";
+                contentBudget.classList.remove('hidden');
+                contentGewerke.classList.add('hidden');
+            } else {
+                btnGewerke.className = "px-4 py-2 font-bold text-sm text-indigo-900 border-b-2 border-indigo-900";
+                btnBudget.className = "px-4 py-2 font-bold text-sm text-gray-500 hover:text-indigo-900 border-b-2 border-transparent";
+                contentGewerke.classList.remove('hidden');
+                contentBudget.classList.add('hidden');
+            }
+        }
+
+        function toggleQuickAddRow(catKey) {
+            const formRow = document.getElementById(`quick-add-row-${catKey}`);
+            if(formRow) formRow.classList.toggle('hidden');
+        }
+
+        function submitQuickAddItem(catKey) {
+            const nameEl = document.getElementById(`quick-name-${catKey}`);
+            const planEl = document.getElementById(`quick-plan-${catKey}`);
+            const name = nameEl.value.trim();
+            const plan = parseFloat(planEl.value) || 0;
+
+            if(!name || !plan) return alert("Bitte trage einen Namen und die Plan-Kosten ein.");
+
+            projectData.push({
+                id: Date.now(),
+                name: name,
+                plan: plan,
+                status: "Offen",
+                actual: 0,
+                notes: "",
+                category: catKey,
+                company: "", address: "", phone: "", contact: "", email: "", attachments: []
+            });
+
+            saveToStorage();
+            renderApp();
+        }
+
+        function openEditDetailModal(id) {
+            const item = projectData.find(p => p.id === id);
+            if (item) {
+                document.getElementById('edit-modal-id').value = item.id;
+                document.getElementById('edit-modal-name').value = item.name || '';
+                document.getElementById('edit-modal-category').value = item.category || '1_Kauf';
+                document.getElementById('edit-modal-plan').value = item.plan || 0;
+                document.getElementById('edit-modal-company').value = item.company || '';
+                document.getElementById('edit-modal-contact').value = item.contact || '';
+                document.getElementById('edit-modal-address').value = item.address || '';
+                document.getElementById('edit-modal-phone').value = item.phone || '';
+                document.getElementById('edit-modal-email').value = item.email || '';
+                document.getElementById('edit-detail-modal').classList.remove('hidden');
+            }
+        }
+
+        function closeEditDetailModal() {
+            document.getElementById('edit-detail-modal').classList.add('hidden');
+        }
+
+        function saveEditDetailModal() {
+            const id = parseInt(document.getElementById('edit-modal-id').value);
+            const item = projectData.find(p => p.id === id);
+            if (item) {
+                const name = document.getElementById('edit-modal-name').value.trim();
+                const plan = parseFloat(document.getElementById('edit-modal-plan').value) || 0;
+                
+                if (!name || !plan) return alert("Name und Plan-Kosten sind Pflichtfelder.");
+
+                item.name = name;
+                item.category = document.getElementById('edit-modal-category').value;
+                item.plan = plan;
+                item.company = document.getElementById('edit-modal-company').value.trim();
+                item.contact = document.getElementById('edit-modal-contact').value.trim();
+                item.address = document.getElementById('edit-modal-address').value.trim();
+                item.phone = document.getElementById('edit-modal-phone').value.trim();
+                item.email = document.getElementById('edit-modal-email').value.trim();
+
+                saveToStorage();
+                renderApp();
+                closeEditDetailModal();
+            }
+        }
+
+        function openNotesModal(id) {
+            currentActiveNotesGewerkId = id;
+            const item = projectData.find(p => p.id === id);
+            if(item) {
+                document.getElementById('notes-modal-title').innerText = item.name;
+                document.getElementById('notes-modal-textarea').value = item.notes ? item.notes : "";
+                document.getElementById('notes-modal').classList.remove('hidden');
+            }
+        }
+        
+        function saveCurrentModalNote() {
+            const value = document.getElementById('notes-modal-textarea').value;
+            if(currentActiveNotesGewerkId) {
+                const item = projectData.find(p => p.id === currentActiveNotesNotesId || p.id === currentActiveNotesGewerkId);
+                if(item) {
+                    item.notes = value;
+                    saveToStorage();
+                }
+            }
+        }
+
+        function closeNotesModal() { 
+            document.getElementById('notes-modal').classList.add('hidden'); 
+            currentActiveNotesGewerkId = null;
+            renderCategorizedTables();
+        }
+
+        function openAttachmentModal(id) {
+            currentActiveAttachmentGewerkId = id;
+            const item = projectData.find(p => p.id === id);
+            if(item) {
+                if(!item.attachments) item.attachments = [];
+                document.getElementById('attachment-modal-title').innerText = item.name;
+                document.getElementById('attachment-modal').classList.remove('hidden');
+                renderAttachmentList();
+            }
+        }
+        function closeAttachmentModal() { 
+            document.getElementById('attachment-modal').classList.add('hidden'); 
+            currentActiveAttachmentGewerkId = null;
+            renderCategorizedTables();
+        }
+
+        function renderAttachmentList() {
+            const container = document.getElementById('attachment-modal-list');
+            container.innerHTML = "";
+            const item = projectData.find(p => p.id === currentActiveAttachmentGewerkId);
+            if(!item || !item.attachments || item.attachments.length === 0) {
+                container.innerHTML = `<p class="text-gray-400 italic text-sm py-4 text-center">Bisher keine Dokumente verknüpft.</p>`;
+                return;
+            }
+            item.attachments.forEach((file, index) => {
+                const div = document.createElement('div');
+                div.className = "flex items-center justify-between bg-slate-50 border border-slate-200 p-3 rounded-lg shadow-sm text-sm";
+                div.innerHTML = `
+                    <div class="flex items-center space-x-2 flex-1 mr-4">
+                        <i class="fa-solid fa-file-lines text-slate-500 text-lg"></i>
+                        <input type="text" value="${file.title}" onchange="renameAttachment(${index}, this.value)" class="bg-transparent border-b border-transparent hover:border-gray-400 focus:border-indigo-500 py-0.5 focus:outline-none font-semibold text-gray-700 flex-1" />
+                    </div>
+                    <div class="flex items-center space-x-2">
+                        <a href="${file.data}" target="_blank" class="bg-blue-600 text-white font-bold py-1 px-3 rounded text-xs hover:bg-blue-700 transition shadow-sm"><i class="fa-solid fa-eye mr-1"></i> Ansehen</a>
+                        <button onclick="deleteAttachment(${index})" class="text-red-500 hover:text-red-700 px-2 py-1"><i class="fa-solid fa-trash-can"></i></button>
+                    </div>
+                `;
+                container.appendChild(div);
+            });
+        }
+
+        function uploadAttachmentFile() {
+            const input = document.getElementById('attachment-file-input');
+            const item = projectData.find(p => p.id === currentActiveAttachmentGewerkId);
+            if(!input.files || input.files.length === 0 || !item) return alert("Wähle zuerst eine Datei aus.");
+            
+            const file = input.files[0];
+            const reader = new FileReader();
+            reader.onload = function(e) {
+                if(!item.attachments) item.attachments = [];
+                item.attachments.push({ title: file.name, data: e.target.result });
+                saveToStorage(); renderAttachmentList();
+                input.value = "";
+            };
+            reader.readAsDataURL(file);
+        }
+
+        function renameAttachment(index, newTitle) {
+            const item = projectData.find(p => p.id === currentActiveAttachmentGewerkId);
+            if(item && item.attachments && item.attachments[index]) {
+                item.attachments[index].title = newTitle.trim() || "Unbenanntes Dokument";
+                saveToStorage();
+            }
+        }
+
+        function deleteAttachment(index) {
+            const item = projectData.find(p => p.id === currentActiveAttachmentGewerkId);
+            if(item && item.attachments && confirm("Datei wirklich entfernen?")) {
+                item.attachments.splice(index, 1); saveToStorage(); renderAttachmentList();
+            }
+        }
+
+        function renderCategorizedTables() {
+            const container = document.getElementById('categories-container');
+            container.innerHTML = "";
+
+            Object.keys(categoriesMapping).forEach(catKey => {
+                const catItems = projectData.filter(item => item.category === catKey);
+
+                const phasePlanTotal = catItems.reduce((sum, item) => sum + item.plan, 0);
+                const phaseActualTotal = catItems.reduce((sum, item) => sum + item.actual, 0);
+                
+                let phaseDiff = 0;
+                catItems.forEach(item => {
+                    if (item.actual > 0) phaseDiff += (item.actual - item.plan);
+                });
+
+                let phaseDiffClass = "px-4 py-4 text-gray-400 font-bold text-base";
+                let phaseDiffText = "—";
+                if (phaseActualTotal > 0) {
+                    phaseDiffText = formatEuro(phaseDiff);
+                    if (phaseDiff > 0) phaseDiffClass = "px-4 py-4 text-red-600 font-bold text-base";
+                    else if (phaseDiff < 0) phaseDiffClass = "px-4 py-4 text-emerald-600 font-bold text-base";
+                    else phaseDiffClass = "px-4 py-4 text-gray-900 font-bold text-base";
+                }
+
+                const catSection = document.createElement('div');
+                catSection.className = "bg-white rounded-xl shadow-sm border border-gray-100 overflow-visible mb-6";
+                
+                let tableRowsHtml = "";
+                catItems.forEach(item => {
+                    const diff = item.actual - item.plan;
+                    let diffText = "—";
+                    let rowClass = "relative hover:bg-gray-50/80 hover:z-30 transition-all duration-150";
+                    let diffClass = `px-4 py-4 font-bold text-base row-diff-${item.id} text-gray-400`;
+
+                    if (item.actual > 0) {
+                        diffText = formatEuro(diff);
+                        if (diff > 0) {
+                            diffClass = `px-4 py-4 text-red-600 font-bold text-base row-diff-${item.id}`;
+                            rowClass = "relative bg-red-50/10 hover:bg-red-50/20 hover:z-30 transition-all duration-150";
+                        } else {
+                            diffClass = `px-4 py-4 text-emerald-600 font-bold text-base row-diff-${item.id}`;
+                            rowClass = "relative bg-emerald-50/10 hover:bg-emerald-50/20 hover:z-30 transition-all duration-150";
+                        }
+                    }
+
+                    const hasContact = item.company || item.phone || item.contact || item.email;
+                    const contactIconColor = hasContact ? "text-indigo-600 cursor-help" : "text-gray-300";
+                    
+                    const phoneBtn = item.phone ? `<a href="tel:${item.phone}" title="Anrufen" class="ml-2 text-emerald-600 hover:text-emerald-800 transition text-lg"><i class="fa-solid fa-phone"></i></a>` : '';
+                    const mailtoBtn = item.email ? `<a href="mailto:${item.email}" title="Mail senden" class="ml-2 text-indigo-500 hover:text-indigo-700 transition text-lg"><i class="fa-solid fa-envelope"></i></a>` : '';
+
+                    const notesIconColor = item.notes && item.notes.trim().length > 0 ? "text-purple-600 hover:text-purple-800" : "text-gray-300 hover:text-purple-400";
+                    const attachIconColor = item.attachments && item.attachments.length > 0 ? "text-blue-600 font-bold" : "text-gray-300 hover:text-blue-400";
+                    const attachmentCountBadge = item.attachments && item.attachments.length > 0 ? `<span class="absolute -top-1 -right-1 bg-blue-600 text-white text-[9px] w-4 h-4 rounded-full flex items-center justify-center font-bold shadow-sm">${item.attachments.length}</span>` : '';
+
+                    const notePreview = item.notes ? item.notes.replace(/\n/g, " ") : "Keine Notiz hinterlegt.";
+
+                    let attachmentTooltipHtml = `<div class="font-bold border-b border-slate-700 pb-2 mb-2 text-blue-400 text-base"><i class="fa-solid fa-paperclip mr-1"></i> Hinterlegte Dokumente</div>`;
+                    if (item.attachments && item.attachments.length > 0) {
+                        attachmentTooltipHtml += `<ul class="space-y-1.5 text-slate-200">`;
+                        item.attachments.forEach(file => {
+                            attachmentTooltipHtml += `<li class="truncate flex items-center"><i class="fa-solid fa-file-lines text-slate-400 mr-1.5 text-xs flex-shrink-0"></i> <span>${file.title}</span></li>`;
+                        });
+                        attachmentTooltipHtml += `</ul>`;
+                    } else {
+                        attachmentTooltipHtml += `<p class="text-slate-400 italic">Keine Dokumente verknüpft.</p>`;
+                    }
+
+                    let notesTooltipHtml = `<div class="font-bold border-b border-slate-700 pb-2 mb-2 text-purple-400 text-base"><i class="fa-solid fa-comment-dots mr-1"></i> Vollständige Notiz</div>`;
+                    if (item.notes && item.notes.trim().length > 0) {
+                        notesTooltipHtml += `<div class="text-slate-200 whitespace-pre-wrap text-xs leading-relaxed max-h-48 overflow-y-auto">${item.notes}</div>`;
+                    } else {
+                        notesTooltipHtml += `<p class="text-slate-400 italic">Keine Notiz hinterlegt.</p>`;
+                    }
+
+                    tableRowsHtml += `
+                        <tr class="${rowClass} text-base border-b border-gray-100">
+                            <td class="px-6 py-5 font-semibold text-gray-900 w-1/3">
+                                <div class="flex items-center justify-between">
+                                    <div class="flex items-center truncate mr-2">
+                                        <button onclick="openEditDetailModal(${item.id})" title="Details bearbeiten" class="text-teal-600 hover:text-teal-800 mr-2 transition flex-shrink-0">
+                                            <i class="fa-solid fa-pen-to-square"></i>
+                                        </button>
+                                        <span class="text-base truncate">${item.name}</span>
+                                        ${phoneBtn}
+                                        ${mailtoBtn}
+                                    </div>
+                                    
+                                    <div class="flex items-center space-x-3 relative pr-2 flex-shrink-0">
+                                        <div class="relative tooltip-trigger inline-block">
+                                            <button onclick="openNotesModal(${item.id})" class="${notesIconColor} p-1 text-base transition focus:outline-none">
+                                                <i class="fa-solid fa-comment-dots text-xl"></i>
+                                            </button>
+                                            <div class="custom-tooltip opacity-0 visibility-hidden transition-all duration-150 scale-95 origin-bottom-right absolute right-0 bottom-full mb-2 w-80 bg-slate-900 text-white rounded-lg p-5 shadow-xl z-[100] text-sm pointer-events-none font-normal">
+                                                ${notesTooltipHtml}
+                                                <div class="absolute top-full right-3 border-4 border-transparent border-t-slate-900"></div>
+                                            </div>
+                                        </div>
+
+                                        <div class="relative tooltip-trigger inline-block">
+                                            <button onclick="openAttachmentModal(${item.id})" class="${attachIconColor} p-1 text-base transition relative focus:outline-none">
+                                                <i class="fa-solid fa-paperclip text-xl"></i>
+                                                ${attachmentCountBadge}
+                                            </button>
+                                            <div class="custom-tooltip opacity-0 visibility-hidden transition-all duration-150 scale-95 origin-bottom-right absolute right-0 bottom-full mb-2 w-80 bg-slate-900 text-white rounded-lg p-5 shadow-xl z-[100] text-sm pointer-events-none font-normal">
+                                                ${attachmentTooltipHtml}
+                                                <div class="absolute top-full right-3 border-4 border-transparent border-t-slate-900"></div>
+                                            </div>
+                                        </div>
+
+                                        <div class="relative tooltip-trigger inline-block">
+                                            <button class="${contactIconColor} p-1 text-base focus:outline-none">
+                                                <i class="fa-solid fa-address-book text-xl"></i>
+                                            </button>
+                                            <div class="custom-tooltip opacity-0 visibility-hidden transition-all duration-150 scale-95 origin-bottom-right absolute right-0 bottom-full mb-2 w-80 bg-slate-900 text-white rounded-lg p-5 shadow-xl z-[100] text-sm pointer-events-none font-normal">
+                                                <div class="font-bold border-b border-slate-700 pb-2 mb-2 text-indigo-400 text-base">${item.company || 'Keine Firma hinterlegt'}</div>
+                                                <div class="space-y-2 text-slate-200">
+                                                    <p><strong class="text-slate-400">Ansprechp.:</strong> ${item.contact || '—'}</p>
+                                                    <p><strong class="text-slate-400">Anschrift:</strong> ${item.address || '—'}</p>
+                                                    <p><strong class="text-slate-400">Telefon:</strong> <span class="font-mono">${item.phone || '—'}</span></p>
+                                                    <p><strong class="text-slate-400">E-Mail:</strong> ${item.email || '—'}</p>
+                                                </div>
+                                                <div class="absolute top-full right-3 border-4 border-transparent border-t-slate-900"></div>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                            </td>
+                            <td class="px-4 py-5 text-gray-600 font-mono text-base bg-blue-50/5 w-32">${formatEuro(item.plan)}</td>
+                            <td class="px-4 py-5 bg-amber-50/5 w-40">
+                                <select onchange="updateValue(${item.id}, 'status', this.value)" class="bg-white border border-gray-300 rounded px-3 py-1.5 text-sm font-medium focus:ring-1 focus:ring-indigo-500 w-full">
+                                    <option value="Offen" ${item.status === 'Offen' ? 'selected' : ''}>⏳ Offen</option>
+                                    <option value="In Arbeit" ${item.status === 'In Arbeit' ? 'selected' : ''}>🛠️ In Arbeit</option>
+                                    <option value="Erledigt" ${item.status === 'Erledigt' ? 'selected' : ''}>✅ Erledigt</option>
+                                </select>
+                            </td>
+                            <td class="px-4 py-5 bg-amber-50/5 w-44">
+                                <div class="relative flex items-center w-full">
+                                    <input type="number" value="${item.actual > 0 ? item.actual : ''}" placeholder="0" oninput="updateValue(${item.id}, 'actual', parseFloat(this.value) || 0)" class="w-full pl-3 pr-7 py-1.5 text-base border border-gray-300 rounded font-mono font-semibold" />
+                                    <span class="absolute right-2 text-gray-400 text-sm">€</span>
+                                </div>
+                            </td>
+                            <td class="${diffClass} w-32">${diffText}</td>
+                            <td class="px-6 py-5 bg-purple-50/5 text-sm text-gray-500 truncate max-w-xs cursor-pointer hover:text-purple-700" onclick="openNotesModal(${item.id})">
+                                <i class="fa-solid fa-pen text-xs text-purple-400 mr-1.5"></i> <span class="italic">${notePreview}</span>
+                            </td>
+                        </tr>
+                    `;
+                });
+
+                catSection.innerHTML = `
+                    <div class="bg-indigo-900 text-white font-bold p-6 rounded-t-xl relative z-10 flex flex-col md:flex-row md:items-center md:justify-between gap-4 border-b border-indigo-950">
+                        <div class="flex-1">
+                            <div class="flex items-center flex-wrap gap-2">
+                                <span class="text-xl"><i class="fa-solid fa-folder-open mr-2 text-indigo-300"></i>${categoriesMapping[catKey]}</span>
+                            </div>
+                        </div>
+                        <div class="flex items-center justify-end">
+                            <button onclick="toggleQuickAddRow('${catKey}')" class="bg-indigo-700 hover:bg-indigo-600 px-4 py-2 rounded text-sm font-bold tracking-wide transition flex items-center shadow-md">
+                                <i class="fa-solid fa-plus mr-1"></i> Gewerk hinzufügen
+                            </button>
+                        </div>
+                    </div>
+                    
+                    <div id="quick-add-row-${catKey}" class="hidden p-4 bg-slate-50 border-b border-slate-200">
+                        <div class="flex flex-col md:flex-row items-end space-y-2 md:space-y-0 md:space-x-4 max-w-3xl">
+                            <div class="flex-1 w-full">
+                                <label class="block text-xs font-bold text-gray-500 uppercase mb-1">Gewerk / Posten Name *</label>
+                                <input type="text" id="quick-name-${catKey}" placeholder="z.B. Fliesenleger Maier" class="w-full px-3 py-2 text-sm border border-gray-300 rounded focus:ring-1 focus:ring-indigo-500 focus:outline-none">
+                            </div>
+                            <div class="w-full md:w-44">
+                                <label class="block text-xs font-bold text-gray-500 uppercase mb-1">Plan-Kosten (€) *</label>
+                                <input type="number" id="quick-plan-${catKey}" placeholder="3500" class="w-full px-3 py-2 text-sm border border-gray-300 rounded focus:ring-1 focus:ring-indigo-500 focus:outline-none">
+                            </div>
+                            <div class="flex space-x-2 w-full md:w-auto">
+                                <button onclick="submitQuickAddItem('${catKey}')" class="bg-emerald-600 hover:bg-emerald-700 text-white font-bold px-4 py-2 rounded text-sm transition shadow-sm whitespace-nowrap"><i class="fa-solid fa-check mr-1"></i> Speichern</button>
+                                <button onclick="toggleQuickAddRow('${catKey}')" class="bg-gray-300 hover:bg-gray-400 text-gray-700 px-3 py-2 rounded text-sm transition">Abbrechen</button>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="overflow-x-visible">
+                        <table class="w-full text-left border-collapse table-fixed">
+                            <thead>
+                                <tr class="border-b border-gray-200 text-xs font-bold text-gray-500 uppercase bg-gray-50 tracking-wider">
+                                    <th class="px-6 py-4 w-1/3 text-sm">Gewerk / Posten</th>
+                                    <th class="px-4 py-4 text-sm text-blue-900 bg-blue-50/30 w-32">Plan-Kosten</th>
+                                    <th class="px-4 py-4 text-sm text-amber-900 bg-amber-50/30 w-40">Status (DO)</th>
+                                    <th class="px-4 py-4 text-sm text-amber-900 bg-amber-50/30 w-44">Ist-Kosten (DO)</th>
+                                    <th class="px-4 py-4 text-sm w-32">Abweichung</th>
+                                    <th class="px-6 py-4 text-sm text-purple-900 bg-purple-50/30">Notizen</th>
+                                </tr>
+                            </thead>
+                            <tbody class="divide-y divide-gray-100">${tableRowsHtml || '<tr><td colspan="6" class="px-6 py-8 text-gray-400 italic text-center text-sm">Noch keine Gewerke eingetragen. Nutze das Formular oben zum Hinzufügen.</td></tr>'}</tbody>
+                            
+                            <tfoot class="bg-slate-100/80 border-t-2 border-gray-300 font-bold text-gray-900">
+                                <tr>
+                                    <td class="px-6 py-4 text-right text-sm uppercase tracking-wider text-gray-500 font-black">Summe dieser Phase:</td>
+                                    <td id="footer-plan-${catKey}" class="px-4 py-4 font-mono text-base text-blue-950">${formatEuro(phasePlanTotal)}</td>
+                                    <td class="px-4 py-4 bg-gray-100/30"></td>
+                                    <td id="footer-actual-${catKey}" class="px-4 py-4 font-mono text-base text-indigo-900">${formatEuro(phaseActualTotal)}</td>
+                                    <td id="footer-diff-${catKey}" class="${phaseDiffClass}">${phaseDiffText}</td>
+                                    <td class="px-6 py-4 bg-gray-100/30"></td>
+                                </tr>
+                            </tfoot>
+                        </table>
+                    </div>
+                `;
+                container.appendChild(catSection);
+            });
+        }
+
+        function updateValue(id, field, value) {
+            const item = projectData.find(p => p.id === id);
+            if (item) {
+                item[field] = value;
+                saveToStorage();
+                calculateDashboard(); 
+
+                if (field === 'actual') {
+                    const diff = item.actual - item.plan;
+                    const diffCells = document.getElementsByClassName(`row-diff-${item.id}`);
+                    
+                    for (let cell of diffCells) {
+                        if (item.actual > 0) {
+                            cell.innerText = formatEuro(diff);
+                            if (diff > 0) {
+                                cell.className = `px-4 py-4 text-red-600 font-bold text-base row-diff-${item.id}`;
+                                cell.parentElement.className = "relative bg-red-50/10 hover:bg-red-50/20 hover:z-30 transition-all duration-150 text-base border-b border-gray-100";
+                            } else {
+                                cell.className = `px-4 py-4 text-emerald-600 font-bold text-base row-diff-${item.id}`;
+                                cell.parentElement.className = "relative bg-emerald-50/10 hover:bg-emerald-50/20 hover:z-30 transition-all duration-150 text-base border-b border-gray-100";
+                            }
+                        } else {
+                            cell.innerText = "—";
+                            cell.className = `px-4 py-4 text-gray-400 font-semibold text-base row-diff-${item.id}`;
+                            cell.parentElement.className = "relative hover:bg-gray-50/80 hover:z-30 transition-all duration-150 text-base border-b border-gray-100";
+                        }
+                    }
+                    
+                    updateLivePhaseFooterTotals(item.category);
+                } else if (field === 'status') {
+                    renderCategorizedTables();
+                }
+                
+                renderSettingsCategorizedTables();
+            }
+        }
+
+        function toggleSettingsModal() { document.getElementById('settings-modal').classList.toggle('hidden'); }
+
+        function renderSettingsCategorizedTables() {
+            const container = document.getElementById('settings-categories-container');
+            container.innerHTML = "";
+
+            Object.keys(categoriesMapping).forEach(catKey => {
+                const catItems = projectData.filter(item => item.category === catKey);
+                const catDiv = document.createElement('div');
+                catDiv.className = "bg-white border border-gray-200 rounded-xl overflow-hidden shadow-sm";
+                
+                let rowsHtml = "";
+                if (catItems.length === 0) {
+                    rowsHtml = `<tr><td colspan="7" class="px-4 py-4 text-gray-400 italic text-center text-sm">Keine Gewerke in dieser Phase.</td></tr>`;
+                } else {
+                    catItems.forEach(item => {
+                        const mailtoSettingsLink = item.email ? `<a href="mailto:${item.email}" class="text-indigo-600 hover:text-indigo-900 ml-1 text-sm"><i class="fa-solid fa-envelope"></i></a>` : '';
+
+                        rowsHtml += `
+                            <tr class="hover:bg-gray-50 text-sm border-b border-gray-100">
+                                <td class="px-3 py-3 font-semibold">
+                                    <input type="text" value="${item.name}" onchange="editSettingItem(${item.id}, 'name', this.value)" class="w-full bg-transparent border-b border-gray-200 focus:border-indigo-500 py-1 focus:outline-none" />
+                                </td>
+                                <td class="px-3 py-3">
+                                    <select onchange="editSettingItem(${item.id}, 'category', this.value)" class="bg-gray-50 border border-gray-200 rounded px-2 py-1 text-xs">
+                                        <option value="1_Kauf" ${item.category === '1_Kauf' ? 'selected' : ''}>Phase 1</option>
+                                        <option value="2_Aussen" ${item.category === '2_Aussen' ? 'selected' : ''}>Phase 2</option>
+                                        <option value="3_Rohinstallation" ${item.category === '3_Rohinstallation' ? 'selected' : ''}>Phase 3</option>
+                                        <option value="4_Innenausbau" ${item.category === '4_Innenausbau' ? 'selected' : ''}>Phase 4</option>
+                                        <option value="5_Sonstiges" ${item.category === '5_Sonstiges' ? 'selected' : ''}>Phase 5</option>
+                                    </select>
+                                </td>
+                                <td class="px-3 py-3 font-mono whitespace-nowrap">
+                                    <input type="number" value="${item.plan}" onchange="editSettingItem(${item.id}, 'plan', parseFloat(this.value) || 0)" class="w-20 text-right bg-transparent border-b border-gray-200 focus:border-indigo-500 focus:outline-none font-semibold" /> €
+                                </td>
+                                <td class="px-3 py-3 space-y-1.5">
+                                    <input type="text" value="${item.company || ''}" placeholder="Firma Name" onchange="editSettingItem(${item.id}, 'company', this.value)" class="w-full bg-transparent border-b border-gray-200 py-0.5 focus:outline-none text-sm font-medium" />
+                                    <input type="text" value="${item.contact || ''}" placeholder="Ansprechpartner" onchange="editSettingItem(${item.id}, 'contact', this.value)" class="w-full bg-transparent border-b border-gray-200 py-0.5 focus:outline-none text-xs text-gray-500" />
+                                </td>
+                                <td class="px-3 py-3 space-y-1.5">
+                                    <input type="text" value="${item.address || ''}" placeholder="Anschrift" onchange="editSettingItem(${item.id}, 'address', this.value)" class="w-full bg-transparent border-b border-gray-200 py-0.5 focus:outline-none text-sm" />
+                                    <input type="text" value="${item.phone || ''}" placeholder="Telefon" onchange="editSettingItem(${item.id}, 'phone', this.value)" class="w-full bg-transparent border-b border-gray-200 py-0.5 focus:outline-none text-xs text-gray-500 font-mono" />
+                                </td>
+                                <td class="px-3 py-3">
+                                    <div class="flex items-center space-x-1">
+                                        <input type="email" value="${item.email || ''}" placeholder="E-Mail" onchange="editSettingItem(${item.id}, 'email', this.value)" class="w-full bg-transparent border-b border-gray-200 py-0.5 focus:outline-none text-sm" />
+                                        ${mailtoSettingsLink}
+                                    </div>
+                                </td>
+                                <td class="px-2 py-3 text-center">
+                                    <button onclick="deleteSettingItem(${item.id})" class="text-red-600 hover:text-red-900 p-1 text-base"><i class="fa-solid fa-trash-can"></i></button>
+                                </td>
+                            </tr>
+                        `;
+                    });
+                }
+
+                catDiv.innerHTML = `
+                    <div class="px-4 py-2.5 bg-gray-800 text-gray-200 font-bold text-sm flex justify-between items-center">
+                        <span><i class="fa-solid fa-folder mr-1.5 text-indigo-400"></i>${categoriesMapping[catKey]}</span>
+                    </div>
+                    <div class="overflow-x-auto">
+                        <table class="w-full text-left border-collapse">
+                            <thead>
+                                <tr class="border-b border-gray-200 text-xs font-bold text-gray-400 uppercase bg-gray-50 tracking-wider">
+                                    <th class="px-3 py-2 w-1/5">Gewerkname</th>
+                                    <th class="px-3 py-2">Phase</th>
+                                    <th class="px-3 py-2">Plan (€)</th>
+                                    <th class="px-3 py-2 w-1/5">Firma & Ansprechpartner</th>
+                                    <th class="px-3 py-2 w-1/5">Anschrift & Telefon</th>
+                                    <th class="px-3 py-2 w-1/5">E-Mail-Verbindung</th>
+                                    <th class="px-2 py-2 text-center">Löschen</th>
+                                </tr>
+                            </thead>
+                            <tbody>${rowsHtml}</tbody>
+                        </table>
+                    </div>
+                `;
+                container.appendChild(catDiv);
+            });
+        }
+
+        function addNewItem() {
+            const name = document.getElementById('new-name').value.trim();
+            const category = document.getElementById('new-category').value;
+            const plan = parseFloat(document.getElementById('new-plan').value) || 0;
+            const company = document.getElementById('new-company').value.trim();
+            const address = document.getElementById('new-address').value.trim();
+            const phone = document.getElementById('new-phone').value.trim();
+            const contact = document.getElementById('new-contact').value.trim();
+            const email = document.getElementById('new-email').value.trim();
+
+            if (!name || !plan) return alert("Name und Plan-Kosten sind Pflichtfelder.");
+
+            projectData.push({ id: Date.now(), name, plan, status: "Offen", actual: 0, notes: "", category, company, address, phone, contact, email, attachments: [] });
+            saveToStorage(); renderApp();
+
+            document.getElementById('new-name').value = ""; document.getElementById('new-plan').value = "";
+            document.getElementById('new-company').value = ""; document.getElementById('new-address').value = "";
+            document.getElementById('new-phone').value = ""; document.getElementById('new-contact').value = "";
+            document.getElementById('new-email').value = "";
+        }
+
+        function editSettingItem(id, field, value) {
+            const item = projectData.find(p => p.id === id);
+            if (item) { 
+                item[field] = value; saveToStorage(); calculateDashboard(); renderCategorizedTables();
+                if (field === 'category' || field === 'email' || field === 'name' || field === 'company' || field === 'address' || field === 'phone' || field === 'contact' || field === 'plan') {
+                    renderSettingsCategorizedTables();
+                }
+            }
+        }
+
+        function deleteSettingItem(id) {
+            if(confirm("Dieses Gewerk unwiderruflich löschen?")) { projectData = projectData.filter(p => p.id !== id); saveToStorage(); renderApp(); }
+        }
+
+        function renderBudgetTable() {
+            const tbody = document.getElementById('budget-rows');
+            tbody.innerHTML = "";
+            budgetData.forEach(source => {
+                const tr = document.createElement('tr');
+                tr.className = "hover:bg-gray-50 text-sm border-b border-gray-100";
+                tr.innerHTML = `
+                    <td class="px-4 py-3 font-semibold">
+                        <input type="text" value="${source.name}" onchange="editBudgetSource(${source.id}, 'name', this.value)" class="w-full bg-transparent border-b border-gray-200 focus:border-indigo-500 py-1 focus:outline-none" />
+                    </td>
+                    <td class="px-4 py-3 font-mono text-right whitespace-nowrap">
+                        <input type="number" value="${source.amount}" onchange="editBudgetSource(${source.id}, 'amount', parseFloat(this.value) || 0)" class="w-32 text-right bg-transparent border-b border-gray-200 focus:border-indigo-500 focus:outline-none font-bold" /> €
+                    </td>
+                    <td class="px-4 py-3 text-center">
+                        <button onclick="deleteBudgetSource(${source.id})" class="text-red-600 hover:text-red-900 p-1 text-base"><i class="fa-solid fa-trash-can"></i></button>
+                    </td>
+                `;
+                tbody.appendChild(tr);
+            });
+        }
+
+        function addBudgetSource() {
+            const nameEl = document.getElementById('budget-name');
+            const amountEl = document.getElementById('budget-amount');
+            const name = nameEl.value.trim();
+            const amount = parseFloat(amountEl.value) || 0;
+            if (!name || !amount) return alert("Bitte Bezeichnung und Betrag eingeben.");
+            budgetData.push({ id: Date.now(), name, amount });
+            saveToStorage(); renderApp();
+            nameEl.value = ""; amountEl.value = "";
+        }
+
+        function editBudgetSource(id, field, value) {
+            const source = budgetData.find(b => b.id === id);
+            if (source) { source[field] = value; saveToStorage(); calculateDashboard(); }
+        }
+
+        function deleteBudgetSource(id) {
+            if(confirm("Budgetquelle wirklich löschen?")) { budgetData = budgetData.filter(b => b.id !== id); saveToStorage(); renderApp(); }
+        }
+
+        function saveToStorage() {
+            localStorage.setItem('haidershofen_gewerke_v31', JSON.stringify(projectData));
+            localStorage.setItem('haidershofen_budget_v31', JSON.stringify(budgetData));
+        }
+
+        function resetData() {
+            if(confirm("Auf Standardwerte zurücksetzen? Alle eingetragenen Anhänge, Budgets und Ist-Werte werden überschrieben.")) {
+                localStorage.removeItem('haidershofen_gewerke_v31');
+                localStorage.removeItem('haidershofen_budget_v31');
+                init();
+            }
+        }
+
+        init();
+    </script>
+</body>
+</html>
